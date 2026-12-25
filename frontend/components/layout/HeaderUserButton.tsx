@@ -8,7 +8,7 @@ const UserButton = dynamic(
     loading: () => (
       <div
         aria-hidden
-        className="h-8 w-8 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700"
+        className="h-8 w-8 rounded-full bg-secondary"
       />
     ),
     ssr: false,
