@@ -1,280 +1,240 @@
-"use client";
+import type { ReactNode } from "react";
 
+import { Page } from "@/components/layout/Page";
+import { Card } from "@/components/ui/card";
+import { Triage, TRIAGE } from "@/components/ui/triage";
 import type { DoctorDashboardData } from "@/lib/data/types";
+import { cn } from "@/lib/utils";
 
-type DoctorDashboardOverviewProps = {
-  data: DoctorDashboardData;
-  dataSourceLabel: string;
-};
+const LEVELS = ["RED", "AMBER", "GREEN"] as const;
 
-type Point = { x: number; y: number };
-
-function scaleY(value: number, maxValue: number, chartHeight: number): number {
-  if (maxValue <= 0) {
-    return chartHeight;
-  }
-  return chartHeight - (value / maxValue) * chartHeight;
+function Panel({
+  children,
+  className,
+  description,
+  title,
+}: {
+  children: ReactNode;
+  className?: string;
+  description?: string;
+  title: string;
+}) {
+  return (
+    <Card className={cn("flex flex-col", className)}>
+      <h2 className="text-lg tracking-[-0.01em]">{title}</h2>
+      {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+      <div className="mt-6 flex-1">{children}</div>
+    </Card>
+  );
 }
 
-function buildPolyline(points: Point[]): string {
-  return points.map((point) => `${point.x},${point.y}`).join(" ");
+/** Rounds up to 10, 20, 50, 100... so the half-way tick stays a whole number. */
+function niceMax(value: number): number {
+  const power = 10 ** Math.floor(Math.log10(Math.max(value, 10)));
+  return ([1, 2, 4, 5, 10].find((step) => step * power >= value) ?? 10) * power;
 }
 
 function MonthlyTrendChart({ data }: { data: DoctorDashboardData["monthlyCases"] }) {
-  const width = 560;
-  const height = 220;
-  const paddingX = 18;
-  const chartWidth = width - paddingX * 2;
-  const maxValue = Math.max(
-    ...data.map((item) => Math.max(item.total, item.critical)),
-    1
-  );
-
-  const totalPoints = data.map((item, index) => {
-    const x = paddingX + (index / Math.max(data.length - 1, 1)) * chartWidth;
-    const y = scaleY(item.total, maxValue, height);
-    return { x, y };
-  });
-
-  const criticalPoints = data.map((item, index) => {
-    const x = paddingX + (index / Math.max(data.length - 1, 1)) * chartWidth;
-    const y = scaleY(item.critical, maxValue, height);
-    return { x, y };
-  });
+  const max = niceMax(Math.max(...data.flatMap((item) => [item.total, item.critical]), 1));
+  const top = (value: number) => 100 - (value / max) * 100;
+  const points = (key: "critical" | "total") =>
+    data.map((item, index) => `${((index + 0.5) / data.length) * 100},${top(item[key])}`).join(" ");
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700/80 dark:bg-slate-900/70">
-      <svg
-        aria-label="Monthly total and critical trend"
-        className="h-56 w-full"
-        viewBox={`0 0 ${width} ${height + 34}`}
-      >
-        <line
-          className="stroke-slate-300 dark:stroke-slate-600"
-          strokeDasharray="5 6"
-          x1={paddingX}
-          x2={width - paddingX}
-          y1={height}
-          y2={height}
-        />
-        <polyline
-          fill="none"
-          points={buildPolyline(totalPoints)}
-          className="stroke-[#4f5d95] dark:stroke-[#7c8de0]"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="3.5"
-        />
-        <polyline
-          fill="none"
-          points={buildPolyline(criticalPoints)}
-          className="stroke-[#d99525] dark:stroke-[#f0bf6a]"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="3"
-        />
-
-        {totalPoints.map((point, index) => (
-          <g key={`point-${data[index]?.month}`}>
-            <circle className="fill-[#4f5d95] dark:fill-[#7c8de0]" cx={point.x} cy={point.y} r="4.5" />
-            <circle
-              className="fill-[#d99525] dark:fill-[#f0bf6a]"
-              cx={criticalPoints[index]?.x}
-              cy={criticalPoints[index]?.y}
-              r="4"
-            />
-            <text
-              className="fill-slate-500 dark:fill-slate-400"
-              fontSize="11"
-              textAnchor="middle"
-              x={point.x}
-              y={height + 20}
-            >
-              {data[index]?.month}
-            </text>
-          </g>
-        ))}
-      </svg>
-      <div className="mt-2 flex items-center gap-4 text-xs text-slate-600 dark:text-slate-300">
-        <span className="inline-flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#4f5d95] dark:bg-[#7c8de0]" />
-          Total Cases
+    <div>
+      <div className="flex gap-6 text-sm text-muted-foreground">
+        <span className="inline-flex items-center gap-2">
+          <span aria-hidden className="h-0.5 w-4 bg-machine" />
+          All cases
         </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#d99525] dark:bg-[#f0bf6a]" />
+        <span className="inline-flex items-center gap-2">
+          <span aria-hidden className="h-0.5 w-4 bg-critical" />
           Critical
         </span>
       </div>
-    </div>
-  );
-}
 
-function TriageDonut({
-  data,
-}: {
-  data: DoctorDashboardData["triageDistribution"];
-}) {
-  const total = data.reduce((sum, item) => sum + item.count, 0);
-  const segments = data.map((item) => `${item.color} ${(item.count / total) * 100}%`);
-  const gradient = `conic-gradient(${segments.join(", ")})`;
-
-  return (
-    <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
-      <div className="flex items-center justify-center">
-        <div
-          className="relative h-44 w-44 rounded-full"
-          style={{ background: gradient }}
-        >
-          <div className="absolute inset-[18%] flex items-center justify-center rounded-full bg-white text-sm font-semibold text-slate-700 dark:bg-slate-900 dark:text-slate-200">
-            {total} cases
-          </div>
+      <div className="mt-8 flex h-56 gap-3 text-xs tabular-nums text-muted-foreground">
+        <div aria-hidden className="flex -translate-y-2 flex-col justify-between text-right" style={{ height: "calc(100% + 16px)" }}>
+          <span>{max}</span>
+          <span>{max / 2}</span>
+          <span>0</span>
         </div>
-      </div>
-
-      <ul className="space-y-2 text-sm">
-        {data.map((item) => (
-          <li
-            className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700/80 dark:bg-slate-900/70"
-            key={item.level}
+        <div className="relative flex-1">
+          {[0, 50, 100].map((line) => (
+            <span aria-hidden className="absolute inset-x-0 h-px bg-border" key={line} style={{ top: `${line}%` }} />
+          ))}
+          <svg
+            aria-hidden
+            className="absolute inset-0 size-full overflow-visible motion-safe:animate-reveal"
+            fill="none"
+            preserveAspectRatio="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="2"
+            viewBox="0 0 100 100"
           >
-            <span className="inline-flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200">
-              <span
-                className="h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: item.color }}
-              />
-              {item.level}
-            </span>
-            <span className="text-slate-500 dark:text-slate-400">{item.count}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function TurnaroundBars({
-  data,
-}: {
-  data: DoctorDashboardData["reportTurnaround"];
-}) {
-  const maxValue = Math.max(...data.map((item) => item.avgHours), 1);
-
-  return (
-    <div className="grid grid-cols-4 items-end gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700/80 dark:bg-slate-900/70">
-      {data.map((item) => {
-        const height = `${Math.max((item.avgHours / maxValue) * 100, 8)}%`;
-        return (
-          <div className="flex flex-col items-center gap-2" key={item.week}>
-            <div className="relative flex h-40 w-full items-end">
-              <div
-                className="w-full rounded-t-md bg-[var(--color-secondary)]"
-                style={{ height }}
-                title={`${item.avgHours}h`}
-              />
-            </div>
-            <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-              {item.week}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{item.avgHours}h</p>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-export function DoctorDashboardOverview({
-  data,
-  dataSourceLabel,
-}: DoctorDashboardOverviewProps) {
-  return (
-    <main className="space-y-6 p-6 text-slate-900 dark:text-slate-100">
-      <section className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            Doctor Operations Dashboard
-          </h1>
-          <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-300">
-            Visual overview of case load, triage mix, and reporting throughput.
-          </p>
-        </div>
-        <span className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-slate-600 dark:border-slate-700/80 dark:bg-slate-900/70 dark:text-slate-200">
-          Data Mode: {dataSourceLabel}
-        </span>
-      </section>
-
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {data.summary.map((item) => (
-          <article
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_8px_22px_rgba(15,23,42,0.08)] dark:border-slate-800 dark:bg-[linear-gradient(180deg,rgba(15,23,42,0.9),rgba(15,23,42,0.72))] dark:shadow-[0_8px_22px_rgba(2,8,23,0.45)]"
-            key={item.label}
-          >
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-300">
-              {item.label}
-            </p>
-            <p className="mt-3 text-4xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-              {item.value}
-            </p>
-            <p className="mt-1 text-sm text-[var(--color-secondary)] dark:text-[#b6ceb5]">{item.change}</p>
-          </article>
-        ))}
-      </section>
-
-      <section className="grid gap-4 xl:grid-cols-2">
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0b1730]">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-            Monthly Cases vs Critical Findings
-          </h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Compare total studies with severe findings trend.
-          </p>
-          <div className="mt-4">
-            <MonthlyTrendChart data={data.monthlyCases} />
-          </div>
-        </article>
-
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0b1730]">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-            Triage Distribution
-          </h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Case mix split by urgency.
-          </p>
-          <div className="mt-4">
-            <TriageDonut data={data.triageDistribution} />
-          </div>
-        </article>
-      </section>
-
-      <section className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0b1730]">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-            Report Turnaround (Hours)
-          </h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Weekly average report completion time.
-          </p>
-          <div className="mt-4">
-            <TurnaroundBars data={data.reportTurnaround} />
-          </div>
-        </article>
-
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0b1730]">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-            Operational Alerts
-          </h2>
-          <ul className="mt-4 space-y-3 text-sm text-slate-700 dark:text-slate-300">
-            {data.alerts.map((alert) => (
+            <polyline className="stroke-critical" points={points("critical")} vectorEffect="non-scaling-stroke" />
+            <polyline className="stroke-machine" points={points("total")} vectorEffect="non-scaling-stroke" />
+          </svg>
+          <ul className="absolute inset-0 flex">
+            {data.map((item, index) => (
               <li
-                className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700/80 dark:bg-slate-900/70"
-                key={alert}
+                className="group relative flex-1 outline-none"
+                key={`${item.month}-${index}`}
+                tabIndex={0}
               >
-                {alert}
+                <span className="sr-only">{`${item.month}: ${item.total} cases, ${item.critical} critical`}</span>
+                <span
+                  aria-hidden
+                  className="absolute inset-y-0 left-1/2 w-px bg-muted-foreground opacity-0 transition-opacity group-hover:opacity-60 group-focus-visible:opacity-60"
+                />
+                {(["critical", "total"] as const).map((key) => (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute left-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card transition-transform group-hover:scale-150 group-focus-visible:scale-150",
+                      key === "total" ? "bg-machine" : "bg-critical"
+                    )}
+                    key={key}
+                    style={{ top: `${top(item[key])}%` }}
+                  />
+                ))}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "pointer-events-none absolute top-0 z-10 grid w-max gap-1 rounded-lg border bg-popover px-3 py-2 text-sm text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100",
+                    index < data.length / 2 ? "left-[calc(50%+12px)]" : "right-[calc(50%+12px)]"
+                  )}
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="h-0.5 w-3 bg-machine" />
+                    <b className="font-medium text-foreground">{item.total}</b> cases
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span className="h-0.5 w-3 bg-critical" />
+                    <b className="font-medium text-foreground">{item.critical}</b> critical
+                  </span>
+                </span>
+                <span aria-hidden className="absolute inset-x-0 top-full pt-3 text-center">
+                  {item.month}
+                </span>
               </li>
             ))}
           </ul>
-        </article>
-      </section>
-    </main>
+        </div>
+      </div>
+      <div className="h-6" />
+    </div>
+  );
+}
+
+function TriageMix({ data }: { data: DoctorDashboardData["triageDistribution"] }) {
+  const total = data.reduce((sum, item) => sum + item.count, 0);
+  const rows = LEVELS.map((level) => {
+    const count = data.find((item) => item.level === level)?.count ?? 0;
+    return { count, level, share: total > 0 ? Math.round((count / total) * 100) : 0 };
+  });
+
+  return (
+    <div className="flex h-full flex-col justify-between gap-8">
+      <div>
+        <p className="text-[56px] leading-none tracking-[-0.04em]">{total}</p>
+        <p className="mt-2 text-sm text-muted-foreground">cases triaged</p>
+      </div>
+      <div>
+        <div aria-hidden className="flex h-3 gap-0.5 overflow-hidden rounded bg-muted motion-safe:animate-reveal">
+          {rows.map(({ count, level }) =>
+            count > 0 ? <span className={TRIAGE[level].className} key={level} style={{ flexGrow: count }} /> : null
+          )}
+        </div>
+        <ul className="mt-4 divide-y">
+          {rows.map(({ count, level, share }) => (
+            <li className="flex items-center py-3 tabular-nums" key={level}>
+              <span className="flex-1">
+                <Triage level={level} />
+              </span>
+              <span>{count}</span>
+              <span className="w-14 text-right text-muted-foreground">{share}%</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function TurnaroundBars({ data }: { data: DoctorDashboardData["reportTurnaround"] }) {
+  const max = Math.max(...data.map((item) => item.avgHours), 1);
+
+  return (
+    <ul className="grid gap-5">
+      {data.map((item, index) => (
+        <li className="flex items-center gap-4 tabular-nums" key={`${item.week}-${index}`}>
+          <span className="w-8 text-muted-foreground">{item.week}</span>
+          <span className="flex-1">
+            <span
+              aria-hidden
+              className={cn(
+                "block h-3 rounded-r motion-safe:animate-reveal",
+                index === data.length - 1 ? "bg-machine" : "bg-input"
+              )}
+              style={{ width: `${(item.avgHours / max) * 100}%` }}
+            />
+          </span>
+          <span className="w-12 text-right">{item.avgHours}h</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function DoctorDashboardOverview({ data }: { data: DoctorDashboardData }) {
+  return (
+    <Page description="Case load, triage mix and report turnaround" title="Dashboard">
+      <div className="grid gap-4">
+        <dl className="grid gap-px overflow-hidden rounded-xl border bg-border grid-cols-2 xl:grid-cols-4">
+          {data.summary.map((item) => (
+            <div className="flex flex-col bg-card p-4 md:p-6" key={item.label}>
+              <dt className="text-sm text-muted-foreground">{item.label}</dt>
+              <dd className="mt-3 text-[36px] md:text-[44px] leading-none tracking-[-0.04em]">{item.value}</dd>
+              <dd className="mt-3 text-sm text-muted-foreground">{item.change}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
+          {/* The one film on the page: it stays dark in both themes, like a lightbox. */}
+          <Panel
+            className="dark min-w-0"
+            description="All studies against critical findings"
+            title="Monthly cases"
+          >
+            <MonthlyTrendChart data={data.monthlyCases} />
+          </Panel>
+          <Panel title="Triage mix">
+            <TriageMix data={data.triageDistribution} />
+          </Panel>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel description="Average hours from study to report, by week" title="Report turnaround">
+            <TurnaroundBars data={data.reportTurnaround} />
+          </Panel>
+          <Panel title="Alerts">
+            {data.alerts.length > 0 ? (
+              <ul className="-mt-3 divide-y">
+                {data.alerts.map((alert) => (
+                  <li className="py-4" key={alert}>
+                    {alert}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground">No alerts right now</p>
+            )}
+          </Panel>
+        </div>
+      </div>
+    </Page>
   );
 }

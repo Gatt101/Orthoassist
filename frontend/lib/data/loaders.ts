@@ -8,7 +8,6 @@ import {
 
 import {
   DATA_SOURCE_MODE,
-  getDataSourceLabelForMode,
   type DataSourceMode,
 } from "./mode";
 import type {
@@ -79,10 +78,6 @@ async function fetchApi<T>(path: string, token?: string | null): Promise<T> {
   }
 
   return (await response.json()) as T;
-}
-
-export function getDataSourceLabel(options?: DataLoaderOptions): string {
-  return getDataSourceLabelForMode(resolveMode(options));
 }
 
 export async function getDoctorDashboardData(
