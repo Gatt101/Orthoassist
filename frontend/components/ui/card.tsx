@@ -1,5 +1,7 @@
 import type { HTMLAttributes } from "react";
 
-export function Card(props: HTMLAttributes<HTMLDivElement>) {
-  return <div {...props} className={`rounded-xl border border-slate-200 p-4 ${props.className ?? ""}`.trim()} />;
+import { cn } from "@/lib/utils";
+
+export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return <div {...props} className={cn("rounded-xl border bg-card p-6 text-card-foreground", className)} />;
 }

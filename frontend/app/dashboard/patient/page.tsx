@@ -1,3 +1,6 @@
+import { Page } from "@/components/layout/Page";
+import { Card } from "@/components/ui/card";
+import { ReportStatus, Triage } from "@/components/ui/triage";
 import { getPatientReports } from "@/lib/data/loaders";
 import { DATA_MODE_QUERY_PARAM, resolveDataSourceMode } from "@/lib/data/mode";
 import { auth } from "@clerk/nextjs/server";
@@ -17,32 +20,33 @@ export default async function PatientHomePage({
   const latestReport = reports[0];
 
   return (
-    <main className="space-y-4 p-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">
-          Patient Dashboard
-        </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-          Understand your latest report and review follow-up guidance.
-        </p>
-      </div>
-
-      {latestReport ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-            Latest report
-          </p>
-          <h2 className="mt-2 text-xl font-semibold text-slate-900 dark:text-slate-100">
-            {latestReport.title}
-          </h2>
-          <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">
-            Status: <span className="font-medium capitalize">{latestReport.status}</span>
-          </p>
-          <p className="text-sm text-slate-700 dark:text-slate-300">
-            Severity: <span className="font-medium">{latestReport.severity}</span>
-          </p>
-        </section>
-      ) : null}
-    </main>
+    <Page description="Your latest report and where it stands" title="Dashboard">
+      <Card className="md:p-10">
+        {latestReport ? (
+          <>
+            <p className="text-muted-foreground">Latest report</p>
+            <h2 className="mt-2 max-w-[24ch] text-[28px] leading-tight tracking-[-0.02em] md:text-[36px]">
+              {latestReport.title}
+            </h2>
+            <dl className="mt-8 divide-y border-t [&>div]:grid [&>div]:grid-cols-[120px_1fr] [&>div]:py-4 md:[&>div]:grid-cols-[200px_1fr] [&_dt]:text-muted-foreground">
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  <ReportStatus status={latestReport.status} />
+                </dd>
+              </div>
+              <div>
+                <dt>Severity</dt>
+                <dd>
+                  <Triage level={latestReport.severity} />
+                </dd>
+              </div>
+            </dl>
+          </>
+        ) : (
+          <p className="text-muted-foreground">No reports yet. Upload an X-ray in chat to get your first one.</p>
+        )}
+      </Card>
+    </Page>
   );
 }

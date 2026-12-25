@@ -1,31 +1,20 @@
 # Frontend Feature Flow
 
-## 0. Landing Page (Marketing + Product Framing)
+## 0. Landing Page and Shared Theme
 
 ### Implemented Files
 - `app/page.tsx`
-- `components/landing/LandingPage.tsx`
-- `components/ui/resizable-navbar.tsx`
-- `components/layout/AppResizableNavbar.tsx`
-- `components/resizable-navbar-demo.tsx`
-- `components/layout/ThemeToggle.tsx`
-
-### Implemented Sections
-1. Hero section with product framing and CTA.
-2. In-page section navigation (`#workflow`, `#audience`, `#trust`, `#start`).
-3. Clinical workflow 3-step section.
-4. Doctor vs patient audience section.
-5. Trust & safety section.
-6. Final CTA section.
-7. Structured footer (product links + platform links).
+- `components/landing/LandingPage.tsx`, `CaseScene.tsx`, `landing.css`
+- `components/reactbits/` (vendored React Bits components)
+- `app/globals.css`, `styles/theme.css`, `tailwind.config.ts` (theme tokens for the rest of the app)
+- `components/layout/Page.tsx`, `Sidebar.tsx`, `ThemeToggle.tsx`
+- `components/ui/triage.tsx` (triage and report status marks)
 
 ### UX Notes
-- Smooth scrolling for anchor navigation with reduced-motion fallback.
-- Subtle motion via Framer Motion for section reveals and card stagger.
-- Uses custom medical icons and healthcare-focused color direction.
-- Dark/light mode toggle with persisted preference.
-- Landing CTAs use Clerk redirect buttons for direct auth flow.
-- Root app navigation now uses resizable navbar pattern.
+- Teal marks what the machine drew, wax yellow marks what waits for a clinician.
+- The landing page, sidebar, auth and role screens are always dark. Dashboard pages follow the light/dark toggle.
+- Use the semantic Tailwind colors (`bg-card`, `text-muted-foreground`, `bg-machine`) instead of raw palette classes.
+- Landing motion uses GSAP and Lenis. App pages use one short entrance. Both respect reduced motion.
 
 ## 1. Authentication (Clerk, App Router)
 

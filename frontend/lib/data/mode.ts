@@ -34,7 +34,3 @@ export function resolveDataSourceMode(
   return parseDataSourceMode(override) ?? DATA_SOURCE_MODE;
 }
 
-export function getDataSourceLabelForMode(mode: DataSourceMode): string {
-  return mode === "api" ? "LIVE" : "MOCK";
-}
-

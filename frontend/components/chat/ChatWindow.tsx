@@ -8,7 +8,6 @@ import {
     ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
-import { Card } from "@/components/ui/card";
 import { type ChatAttachment, useChat } from "@/hooks/useChat";
 import { useUser } from "@clerk/nextjs";
 import { MessageCircleIcon } from "lucide-react";
@@ -37,11 +36,11 @@ function buildOpeningMessage(mode: ChatWindowMode, name?: string | null): string
   const salutation =
     name
       ? mode === "doctor"
-        ? `Hello, Dr. ${name}! 👋`
-        : `Hello, ${name}! 👋`
+        ? `Hello, Dr. ${name}.`
+        : `Hello, ${name}.`
       : mode === "doctor"
-        ? "Hello, Doctor! 👋"
-        : "Hello! 👋";
+        ? "Hello, Doctor."
+        : "Hello.";
 
   if (mode === "doctor") {
     return (
@@ -53,14 +52,14 @@ function buildOpeningMessage(mode: ChatWindowMode, name?: string | null): string
   }
 
   return (
-    `${salutation} I'm **OrthoAssist**, your AI-powered orthopedic assistant.\n\n` +
+    `${salutation} I'm **OrthoAssist**, your orthopedic assistant.\n\n` +
     `Before we start, please share a few details so I can personalise your analysis and any reports generated for you:\n\n` +
-    `- **Your Full Name**\n` +
+    `- **Your full name**\n` +
     `- **Age**\n` +
     `- **Gender** (Male / Female / Other)\n\n` +
     `You can type them in one go, e.g.:\n` +
     `> *Name: Sarah Jones, Age: 34, Gender: Female*\n\n` +
-    `After that, upload your X-ray image and I'll analyse it for you!`
+    `After that, upload your X-ray image and I'll analyse it for you.`
   );
 }
 
@@ -277,13 +276,13 @@ export function ChatWindow({ mode, patientId }: ChatWindowProps) {
   );
 
   return (
-    <section className="flex h-[calc(100vh-9rem)] min-h-[460px] flex-col gap-2">
-      <Card className="relative flex min-h-0 flex-1 overflow-hidden border-slate-200/90 bg-gradient-to-b from-white to-slate-50 p-0 shadow-[0_12px_30px_rgba(15,23,42,0.08)] dark:border-slate-800 dark:bg-gradient-to-b dark:from-slate-950 dark:to-slate-900/70 dark:shadow-[0_12px_30px_rgba(2,8,23,0.45)]">
+    <section className="flex min-h-[420px] flex-1 flex-col gap-3">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden rounded-xl border bg-muted/40">
         <Conversation className="w-full">
-          <ConversationContent className="gap-3 px-4 py-5 sm:px-6">
+          <ConversationContent className="mx-auto w-full max-w-[860px] gap-4 px-4 pb-6 pt-16 sm:px-6 lg:pt-6">
             {messages.length === 0 ? (
               <ConversationEmptyState
-                description="Ask your first question to start analysis."
+                description="Ask your first question to start the analysis"
                 icon={<MessageCircleIcon className="size-5" />}
                 title="No messages yet"
               />
@@ -299,64 +298,56 @@ export function ChatWindow({ mode, patientId }: ChatWindowProps) {
               ))
             )}
             {isLoading ? (
-              <div className="flex items-start gap-3">
-                <div className="max-w-[72ch] rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-700 dark:bg-slate-900/80">
-                  <Reasoning isStreaming={isLoading}>
-                    <ReasoningTrigger />
-                    <ReasoningContent>
-                      {liveTrace.length > 0
-                        ? liveTrace
-                            .map(
-                              (step: AgentTraceStep, i: number) =>
-                                `${i + 1}. ${formatTraceForReasoning(step)}`
-                            )
-                            .join("\n")
-                        : "Analyzing your request..."}
-                    </ReasoningContent>
-                  </Reasoning>
-                </div>
+              <div className="w-fit max-w-[72ch] rounded-2xl rounded-bl border bg-card px-5 py-4">
+                <Reasoning className="mb-0" isStreaming={isLoading}>
+                  <ReasoningTrigger />
+                  <ReasoningContent>
+                    {liveTrace.length > 0
+                      ? liveTrace
+                          .map((step: AgentTraceStep, i: number) => `${i + 1}. ${formatTraceForReasoning(step)}`)
+                          .join("\n")
+                      : "Analyzing your request..."}
+                  </ReasoningContent>
+                </Reasoning>
               </div>
             ) : null}
             {error ? (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
+              <p className="rounded-lg border border-destructive bg-card px-4 py-3 text-sm text-destructive" role="alert">
                 {error}
               </p>
             ) : null}
           </ConversationContent>
-          <ConversationScrollButton className="border-slate-300 bg-white/90 text-slate-700 hover:bg-white dark:border-slate-700 dark:bg-slate-900/85 dark:text-slate-200 dark:hover:bg-slate-800" />
-          <ConversationDownload
-            className="border-slate-300 bg-white/90 text-slate-700 hover:bg-white dark:border-slate-700 dark:bg-slate-900/85 dark:text-slate-200 dark:hover:bg-slate-800"
-            messages={exportableMessages}
-          />
+          <ConversationScrollButton className="bg-card" />
+          <ConversationDownload className="bg-card" messages={exportableMessages} />
         </Conversation>
-      </Card>
+      </div>
 
-      <Card className="shrink-0 border-slate-200/90 bg-white/95 p-1.5 shadow-[0_10px_24px_rgba(15,23,42,0.06)] dark:border-slate-800 dark:bg-slate-950/80 dark:shadow-[0_10px_24px_rgba(2,8,23,0.45)]">
-        <label className="flex items-start gap-2 px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
-          <input
-            checked={deidentifiedConfirmed}
-            className="mt-0.5 h-4 w-4"
-            onChange={(event) => setDeidentifiedConfirmed(event.target.checked)}
-            type="checkbox"
-          />
-          I confirm uploaded X-rays contain no name, date of birth, phone number,
-          email address, or other direct patient identifier.
-        </label>
-        {uploadError ? (
-          <p className="px-3 pb-2 text-xs text-red-600 dark:text-red-400">{uploadError}</p>
-        ) : null}
-        <ChatInput
-          disabled={isLoading}
-          isSubmitting={isLoading}
-          onSend={handleSend}
-          onStop={stop}
-          placeholder={
-            mode === "doctor"
-              ? "Ask for differential, triage, or report-ready summary..."
-              : "Ask what this means, severity, and what to do next..."
-          }
+      <label className="flex items-start gap-3 text-sm text-muted-foreground">
+        <input
+          checked={deidentifiedConfirmed}
+          className="mt-0.5 size-4 shrink-0 accent-[var(--machine)]"
+          onChange={(event) => setDeidentifiedConfirmed(event.target.checked)}
+          type="checkbox"
         />
-      </Card>
+        I confirm uploaded X-rays contain no name, date of birth, phone number, email address, or other direct patient
+        identifier.
+      </label>
+      {uploadError ? (
+        <p className="text-sm text-destructive" role="alert">
+          {uploadError}
+        </p>
+      ) : null}
+      <ChatInput
+        disabled={isLoading}
+        isSubmitting={isLoading}
+        onSend={handleSend}
+        onStop={stop}
+        placeholder={
+          mode === "doctor"
+            ? "Ask for a differential, triage or a report-ready summary"
+            : "Ask what this means, how serious it is and what to do next"
+        }
+      />
     </section>
   );
 }
