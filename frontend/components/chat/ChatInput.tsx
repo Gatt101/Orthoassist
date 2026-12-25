@@ -24,7 +24,7 @@ function ChatInputAttachments() {
   }
 
   return (
-    <PromptInputHeader className="gap-2 border-b border-slate-200 px-3 pb-2 pt-2 dark:border-slate-800/80">
+    <PromptInputHeader className="gap-2 border-b px-3 py-2">
       {attachments.files.map((file) => {
         const isImage = file.mediaType?.startsWith("image/");
         const name =
@@ -34,7 +34,7 @@ function ChatInputAttachments() {
 
         return (
           <div
-            className="flex items-center gap-1 rounded-full border border-slate-300 bg-slate-50 px-2 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-200"
+            className="flex items-center gap-1 rounded-md bg-secondary px-2 py-1 text-xs text-foreground"
             key={file.id}
           >
             {isImage ? (
@@ -45,7 +45,7 @@ function ChatInputAttachments() {
             <span className="max-w-40 truncate">{name}</span>
             <button
               aria-label={`Remove ${name}`}
-              className="rounded-full p-0.5 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+              className="rounded p-1 text-muted-foreground transition-colors hover:text-foreground"
               onClick={() => attachments.remove(file.id)}
               type="button"
             >
@@ -71,7 +71,7 @@ export function ChatInput({
   isSubmitting = false,
   onSend,
   onStop,
-  placeholder = "Ask about the X-ray, triage, or next steps...",
+  placeholder = "Ask about the X-ray, triage or next steps",
 }: ChatInputProps) {
   const handleSubmit = (message: PromptInputMessage) => {
     const trimmed = message.text.trim();
@@ -90,7 +90,7 @@ export function ChatInput({
   return (
     <PromptInput
       accept="image/png,image/jpeg"
-      className="rounded-xl border border-slate-200 bg-white/95 dark:border-slate-800 dark:bg-slate-950/70"
+      className="shrink-0 rounded-xl bg-card [&_[data-slot=input-group]]:rounded-xl"
       maxFileSize={20 * 1024 * 1024}
       maxFiles={1}
       onSubmit={handleSubmit}
@@ -98,11 +98,11 @@ export function ChatInput({
     >
       <ChatInputAttachments />
       <PromptInputTextarea
-        className="min-h-[44px] max-h-[120px] text-[15.5px] leading-relaxed text-slate-800 placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
+        className="min-h-[44px] max-h-[120px] text-base leading-relaxed placeholder:text-muted-foreground"
         disabled={disabled}
         placeholder={placeholder}
       />
-      <PromptInputFooter className="border-slate-200 border-t pt-2 dark:border-slate-800/80">
+      <PromptInputFooter>
         <PromptInputTools>
           <PromptInputActionMenu>
             <PromptInputActionMenuTrigger
