@@ -8,15 +8,15 @@ export default async function SelectRolePage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-[70vh] max-w-xl items-center px-6">
-      <div>
-        <p className="text-sm font-semibold uppercase text-slate-500">Pilot access</p>
-        <h1 className="mt-2 text-3xl font-semibold text-slate-900">
+    <main className="dark flex min-h-dvh items-center bg-background px-5 py-12 text-foreground">
+      <div className="mx-auto w-full max-w-3xl">
+        <p className="text-muted-foreground">Pilot access</p>
+        <h1 className="mt-3 text-[40px] leading-[1.05] tracking-[-0.03em] sm:text-[56px]">
           Clinician access has not been provisioned
         </h1>
-        <p className="mt-3 text-slate-600">
-          OrthoAssist pilot accounts are assigned by the clinic administrator.
-          Contact the pilot coordinator to enable the doctor workspace.
+        <p className="mt-6 max-w-[52ch] text-lg text-muted-foreground">
+          OrthoAssist pilot accounts are assigned by the clinic administrator. Contact the pilot coordinator to enable
+          the doctor workspace.
         </p>
       </div>
     </main>
