@@ -8,9 +8,27 @@ const config: Config = {
     "./components/**/*.{ts,tsx}",
     "./lib/**/*.{ts,tsx}",
     "./hooks/**/*.{ts,tsx}",
+    // Chat markdown ships its own Tailwind classes (list bullets, tables, code blocks).
+    "./node_modules/streamdown/dist/*.js",
   ],
   theme: {
   	extend: {
+  		fontFamily: {
+  			sans: ['var(--font-sans)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+  			mono: ['var(--font-mono)', 'ui-monospace', 'monospace']
+  		},
+  		transitionTimingFunction: {
+  			DEFAULT: 'cubic-bezier(0.22, 1, 0.36, 1)'
+  		},
+  		keyframes: {
+  			reveal: {
+  				from: { clipPath: 'inset(-8px 100% -8px 0)' },
+  				to: { clipPath: 'inset(-8px 0 -8px 0)' }
+  			}
+  		},
+  		animation: {
+  			reveal: 'reveal 900ms cubic-bezier(0.22, 1, 0.36, 1) 150ms backwards'
+  		},
   		borderRadius: {
   			lg: 'var(--radius)',
   			md: 'calc(var(--radius) - 2px)',
@@ -50,12 +68,13 @@ const config: Config = {
   			border: 'hsl(var(--border))',
   			input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',
-  			chart: {
-  				'1': 'hsl(var(--chart-1))',
-  				'2': 'hsl(var(--chart-2))',
-  				'3': 'hsl(var(--chart-3))',
-  				'4': 'hsl(var(--chart-4))',
-  				'5': 'hsl(var(--chart-5))'
+  			machine: 'var(--machine)',
+  			wax: 'var(--wax)',
+  			critical: 'var(--critical)',
+  			triage: {
+  				red: 'var(--triage-red)',
+  				amber: 'var(--triage-amber)',
+  				green: 'var(--triage-green)'
   			}
   		}
   	}

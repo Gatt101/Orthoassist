@@ -1,18 +1,30 @@
+/* Teal marks what the machine drew, wax yellow marks what waits for a clinician. */
 :root {
-  --color-primary: #4f5d95;
-  --color-secondary: #6b8b73;
-  --color-off-white: #f8f8f6;
-  --color-charcoal: #1f2430;
-  --color-accent: #d99525;
-  --radius-md: 12px;
-  --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --machine: #1a8f9b;
+  --wax: #d99a1b;
+  --critical: #c9493f;
+  --triage-red: #c9493f;
+  --triage-amber: #d99a1b;
+  --triage-green: #2f9a6c;
 }
 
 .dark {
-  --color-primary: #8fa2ff;
-  --color-secondary: #98b6a2;
-  --color-off-white: #0b0f1b;
-  --color-charcoal: #e4e8f6;
-  --color-accent: #f0bf6a;
-  --shadow-card: 0 12px 30px rgba(2, 8, 23, 0.45);
+  --machine: #1ba3b0;
+  --wax: #f3bd3f;
+  --critical: #e0645a;
+  --triage-red: #e0645a;
+}
+
+/* Resolved colors for code that cannot use Tailwind classes (Clerk, the chat shimmer). */
+:root,
+.dark {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-border: hsl(var(--border));
+  --color-ring: hsl(var(--ring));
 }
