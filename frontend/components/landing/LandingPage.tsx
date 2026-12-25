@@ -1,652 +1,728 @@
 "use client";
 
-import { SignInButton, SignUpButton } from "@clerk/nextjs";
-import { motion, useReducedMotion } from "framer-motion";
+import { SignInButton, SignUpButton, SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
+import { useGSAP } from "@gsap/react";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import Lenis from "lenis";
+import { Menu, X } from "lucide-react";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import Image from "next/image";
 import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { AppResizableNavbar } from "@/components/layout/AppResizableNavbar";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { HeroParallax } from "@/components/ui/hero-parallax";
-import { BoneIcon } from "@/icons/BoneIcon";
-import { HospitalIcon } from "@/icons/HospitalIcon";
-import { ReportIcon } from "@/icons/ReportIcon";
-import { XrayIcon } from "@/icons/XrayIcon";
+import FocusLens from "@/components/reactbits/FocusLens";
+import Magnet from "@/components/reactbits/Magnet";
+import ScrollReveal from "@/components/reactbits/ScrollReveal";
+import SplitText from "@/components/reactbits/SplitText";
 
-type IconComponent = () => JSX.Element;
+import { CaseScene, PINNED } from "./CaseScene";
+import "./landing.css";
 
-type SectionNavLink = {
-  href: string;
-  label: string;
-};
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-type WorkflowStep = {
-  detail: string;
-  description: string;
-  icon: IconComponent;
-  title: string;
-};
+const EASE = [0.22, 1, 0.36, 1] as const;
 
-type OutcomeMetric = {
-  label: string;
-  value: string;
-};
-
-type AudienceCard = {
-  bullets: string[];
-  description: string;
-  icon: IconComponent;
-  title: string;
-};
-
-const workflowSteps: WorkflowStep[] = [
-  {
-    detail: "One deidentified PNG or JPEG",
-    description:
-      "Create a case code, upload a supported X-ray, and add the clinical context without patient identifiers.",
-    icon: XrayIcon,
-    title: "Upload Imaging",
-  },
-  {
-    detail: "Hand/wrist and leg/ankle pilot scope",
-    description:
-      "Review research-grade YOLO observations alongside the image and clinical history.",
-    icon: BoneIcon,
-    title: "Get Structured Insight",
-  },
-  {
-    detail: "Clinician review required",
-    description:
-      "Prepare a structured physician draft and patient-friendly handout without autonomous sign-off.",
-    icon: ReportIcon,
-    title: "Generate Action",
-  },
+const navLinks = [
+  { href: "#case", label: "A worked case" },
+  { href: "#reports", label: "Reports" },
+  { href: "#films", label: "Films" },
+  { href: "#limits", label: "Limits" },
 ];
 
-const audienceCards: AudienceCard[] = [
-  {
-    bullets: [
-      "Patient history tracking for recurring cases",
-      "Faster documentation and report preparation",
-      "Decision support for triage and follow-up planning",
+const reports = {
+  clinician: {
+    tab: "For the clinician",
+    title: "Displaced intra-articular fracture of the distal radius",
+    rows: [
+      ["Severity", "Moderate"],
+      ["ICD-10", "S52.5"],
+      ["Triage", "Amber. Urgent care within 6–12 hours"],
+      ["Rationale", "Moderate severity, detection confidence 0.91, urgency score 0.67"],
+      ["Next steps", "Immobilize, refer to orthopedics, repeat film in 1 week"],
     ],
-    description:
-      "Built for orthopedic workflows where speed matters, but clinical clarity matters more.",
-    icon: BoneIcon,
-    title: "For Doctors",
   },
-  {
-    bullets: [
-      "Plain-language draft explanations",
-      "Shared by the treating clinician",
-      "No direct patient login in the pilot",
+  patient: {
+    tab: "For the patient",
+    title: "You have a break in your forearm bone, right next to the wrist",
+    rows: [
+      ["What it means", "The broken pieces have moved out of line, and the break reaches the joint"],
+      ["How soon", "See an orthopedic doctor today, within 6–12 hours"],
+      ["Until then", "Keep the wrist still, supported and raised"],
+      ["Go to emergency if", "Your fingers turn numb, cold or pale"],
     ],
-    description:
-      "Patient communication stays under the clinic's review and delivery process.",
-    icon: ReportIcon,
-    title: "For Patient Communication",
+  },
+} as const;
+
+type Reader = keyof typeof reports;
+
+const films = [
+  {
+    src: "/landing/film-hand.webp",
+    alt: "X-ray of a hand, seen from the front",
+    label: "Hand and wrist",
+    ratio: "3 / 4",
+  },
+  {
+    src: "/landing/film-knee-front.webp",
+    alt: "X-ray of a knee, seen from the front",
+    label: "Knee, front",
+    ratio: "9 / 16",
+  },
+  {
+    src: "/landing/film-knee-side.webp",
+    alt: "X-ray of a knee, seen from the side",
+    label: "Knee, side",
+    ratio: "9 / 16",
   },
 ];
 
-const trustBullets = [
-  "Deidentified pilot cases only",
-  "Private authenticated report delivery",
-  "Research-grade output designed for clinician review",
-  "Not for emergency use or autonomous diagnosis",
-];
-
-const sectionNavLinks: SectionNavLink[] = [
-  { href: "#workflow", label: "Workflow" },
-  { href: "#audience", label: "Clinician Use" },
-  { href: "#trust", label: "Trust & Safety" },
-  { href: "#start", label: "Get Started" },
-];
-
-const outcomeMetrics: OutcomeMetric[] = [
-  { label: "Supported Images", value: "PNG + JPEG" },
-  { label: "Body Regions", value: "Hand + Leg" },
-  { label: "Review", value: "Clinician required" },
-  { label: "Pilot Data", value: "Deidentified only" },
-];
-
-const productLinks = [
-  { href: "#workflow", label: "Workflow" },
-  { href: "#audience", label: "Clinician Workflow" },
-  { href: "#trust", label: "Trust & Safety" },
-];
-
-const platformLinks = [
-  { href: "/sign-up", label: "Create Account" },
-  { href: "/sign-in", label: "Log in" },
-  { href: "/dashboard", label: "Open Dashboard" },
-];
-
-const containerClassName = "mx-auto w-full max-w-6xl px-6";
-
-const orthoProducts = [
+const limits = [
   {
-    title: "X-Ray Analysis",
-    link: "#",
-    thumbnail: "/images/X-rayAnalysis.png",
+    title: "It does not diagnose",
+    text: "Findings and reports are drafts. A qualified clinician reviews them before anyone acts on them.",
   },
   {
-    title: "Clinical Reporting",
-    link: "#",
-    thumbnail: "/images/ClinicalReporting.png",
+    title: "It is not for emergencies",
+    text: "If someone needs urgent care, contact local emergency services first.",
   },
   {
-    title: "Patient Communication",
-    link: "#",
-    thumbnail: "/images/PatientCommunication.png",
-  },
-  {
-    title: "Triage Assistance",
-    link: "#",
-    thumbnail: "/images/TriageAssistance.png",
-  },
-  {
-    title: "Orthopedic Insights",
-    link: "#",
-    thumbnail: "/images/OrthopedicInsights.png",
-  },
-  {
-    title: "Knowledge Base",
-    link: "#",
-    thumbnail: "/images/KnowledgeBase.png",
-  },
-  {
-    title: "Nearby Clinics",
-    link: "#",
-    thumbnail: "/images/NearbyClinics.png",
-  },
-  {
-    title: "Treatment Plans",
-    link: "#",
-    thumbnail: "/images/TreatmentPlans.png",
-  },
-  {
-    title: "PDF Reports",
-    link: "#",
-    thumbnail: "/images/PDFReports.png",
-  },
-  {
-    title: "Fracture Detection",
-    link: "#",
-    thumbnail: "/images/X-rayAnalysis.png",
+    title: "It should not see names",
+    text: "For now, use de-identified images and remove patient details before you upload.",
   },
 ];
 
-function SectionIntro({
-  eyebrow,
-  subtitle,
-  title,
-}: {
-  eyebrow: string;
-  subtitle: string;
-  title: string;
-}) {
+function StartButton({ className = "", label = "Request pilot access" }: { className?: string; label?: string }) {
   return (
-    <div className="mx-auto max-w-3xl text-center">
-      <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--color-secondary)]">
-        {eyebrow}
-      </p>
-      <h2
-        className="landing-heading-font mt-3 text-3xl leading-tight text-slate-900 sm:text-4xl dark:text-slate-100"
-      >
-        {title}
-      </h2>
-      <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300">
-        {subtitle}
-      </p>
-    </div>
+    <>
+      <SignedOut>
+        <SignUpButton forceRedirectUrl="/select-role" mode="redirect">
+          <button className={`lp-button ${className}`} type="button">
+            {label}
+          </button>
+        </SignUpButton>
+      </SignedOut>
+      <SignedIn>
+        <Link className={`lp-button ${className}`} href="/dashboard">
+          Open dashboard
+        </Link>
+      </SignedIn>
+    </>
   );
 }
 
-function MockProductFrame() {
+function LoginButton() {
   return (
-    <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_20px_55px_rgba(15,23,42,0.14)] dark:border-slate-800 dark:bg-slate-900 dark:shadow-[0_20px_55px_rgba(2,8,23,0.5)]">
-      <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-slate-300 dark:bg-slate-600" />
-          <span className="h-2 w-2 rounded-full bg-slate-300 dark:bg-slate-600" />
-          <span className="h-2 w-2 rounded-full bg-slate-300 dark:bg-slate-600" />
-        </div>
-        <p>OrthoAssist Clinical Workspace</p>
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1.25fr_1fr]">
-        <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700">
-          <div className="flex items-center justify-between border-slate-200 border-b bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900">
-            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
-              <XrayIcon />
-              <span className="font-medium">X-ray Panel</span>
-            </div>
-            <span className="text-xs text-slate-500 dark:text-slate-400">Study #XR-2047</span>
-          </div>
-          <div className="relative h-52 bg-gradient-to-br from-slate-100 via-slate-50 to-cyan-50 p-4 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800">
-            <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(148,163,184,0.15)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.15)_1px,transparent_1px)] bg-[size:18px_18px] dark:bg-[linear-gradient(to_right,rgba(148,163,184,0.1)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.1)_1px,transparent_1px)]" />
-            <div className="relative h-full rounded-xl border border-slate-200 bg-white/70 p-4 backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/70">
-              <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50/80 text-sm text-slate-500 dark:border-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
-                Distal radius region highlighted
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
-          <div className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
-            <BoneIcon />
-            Clinical Assistant
-          </div>
-          <div className="mt-3 space-y-2 text-sm">
-            <div className="rounded-xl bg-slate-100 p-3 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-              Fracture pattern likely involves distal radius with moderate displacement.
-            </div>
-            <div className="rounded-xl bg-[rgba(79,93,149,0.1)] p-3 text-slate-700 dark:bg-[rgba(143,162,255,0.22)] dark:text-slate-100">
-              Recommend urgent ortho consultation and immobilization guidance.
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_auto]">
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
-          <div className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-100">
-            <ReportIcon />
-            Report Summary
-          </div>
-          <ul className="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-300">
-            <li>Structured finding with confidence context</li>
-            <li>Patient-readable explanation and care plan</li>
-            <li>Referral-ready note for orthopedic follow-up</li>
-          </ul>
-        </div>
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          <HospitalIcon />
-          <span className="font-medium">Triage: Amber</span>
-        </div>
-      </div>
-    </div>
+    <SignedOut>
+      <SignInButton forceRedirectUrl="/select-role" mode="redirect">
+        <button className="lp-login" type="button">
+          Log in
+        </button>
+      </SignInButton>
+    </SignedOut>
   );
 }
 
-function LandingSectionNav() {
+function Brand() {
   return (
-    <nav aria-label="Landing Sections" className="relative mt-12">
-      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white/90 p-2 shadow-[0_12px_22px_rgba(15,23,42,0.08)] backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/90 dark:shadow-[0_12px_22px_rgba(2,8,23,0.45)]">
-        {sectionNavLinks.map((link) => (
-          <a
-            className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-            href={link.href}
-            key={link.href}
+    <Link className="lp-brand" href="/" translate="no">
+      <Image src="/ortho_icon_s.png" width={32} height={32} alt="" />
+      OrthoAssist
+    </Link>
+  );
+}
+
+function Reveal({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
+  return (
+    <motion.div
+      className={className}
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.25 }}
+      transition={{ duration: 0.7, delay, ease: EASE }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+function Heading({ text, tag = "h2" }: { text: string; tag?: "h1" | "h2" }) {
+  return (
+    <SplitText
+      tag={tag}
+      text={text}
+      splitType="words"
+      textAlign="left"
+      from={{ opacity: 0, yPercent: 60, rotate: 3 }}
+      to={{ opacity: 1, yPercent: 0, rotate: 0 }}
+      ease="power3.out"
+      delay={70}
+      duration={1}
+      rootMargin="-40px"
+    />
+  );
+}
+
+function Nav({ tone }: { tone: "dark" | "light" }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [open]);
+
+  return (
+    <header className="lp-nav" data-tone={tone} data-open={open}>
+      <div className="lp-wrap lp-nav-row">
+        <Brand />
+        <nav className="lp-nav-links" aria-label="Main">
+          {navLinks.map((link) => (
+            <a href={link.href} key={link.href}>
+              {link.label}
+            </a>
+          ))}
+        </nav>
+        <div className="lp-nav-actions">
+          <LoginButton />
+          <SignedIn>
+            <UserButton />
+          </SignedIn>
+          <StartButton className="is-small" label="Pilot access" />
+          <button
+            className="lp-menu"
+            type="button"
+            aria-label={open ? "Close menu" : "Open menu"}
+            aria-expanded={open}
+            aria-controls="lp-mobile-nav"
+            onClick={() => setOpen(!open)}
           >
-            {link.label}
-          </a>
-        ))}
+            {open ? <X size={20} strokeWidth={1.5} /> : <Menu size={20} strokeWidth={1.5} />}
+          </button>
+        </div>
       </div>
-    </nav>
+      <AnimatePresence>
+        {open && (
+          <motion.nav
+            key="mobile-nav"
+            id="lp-mobile-nav"
+            className="lp-mobile-nav lp-wrap"
+            aria-label="Mobile"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2, ease: EASE }}
+          >
+            {navLinks.map((link) => (
+              <a href={link.href} key={link.href} onClick={() => setOpen(false)}>
+                {link.label}
+              </a>
+            ))}
+            <LoginButton />
+          </motion.nav>
+        )}
+      </AnimatePresence>
+    </header>
   );
 }
 
-function OutcomeStrip() {
+function Hero() {
+  const root = useRef<HTMLElement>(null);
+
+  useGSAP(
+    (_, contextSafe) => {
+      const lit = root.current?.querySelector<HTMLElement>(".hero-lit");
+      if (!lit || !contextSafe) return;
+
+      // The bright lamp radiologists use to look into dark film. It sweeps the hand once, then follows the pointer.
+      const lamp = { x: 46, y: 104, r: 26 };
+      const paint = () => {
+        lit.style.setProperty("--lamp-x", `${lamp.x}%`);
+        lit.style.setProperty("--lamp-y", `${lamp.y}%`);
+        lit.style.setProperty("--lamp-r", `${lamp.r}vmax`);
+      };
+
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        paint();
+        gsap
+          .timeline()
+          .from(".hero-film", { autoAlpha: 0, duration: 1.4, ease: "power2.out" }, 0)
+          .to(lamp, { y: 30, duration: 2.6, ease: "power2.inOut", onUpdate: paint }, 0.1)
+          .from(".hero-rise", { autoAlpha: 0, y: 16, duration: 0.8, stagger: 0.1, ease: "power3.out" }, 0.7);
+      });
+
+      mm.add("(prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine)", () => {
+        const follow = contextSafe((event: PointerEvent) => {
+          const box = lit.getBoundingClientRect();
+          gsap.to(lamp, {
+            x: ((event.clientX - box.left) / box.width) * 100,
+            y: ((event.clientY - box.top) / box.height) * 100,
+            duration: 0.9,
+            ease: "power3.out",
+            overwrite: true,
+            onUpdate: paint,
+          });
+        }) as (event: PointerEvent) => void;
+        const el = root.current;
+        el?.addEventListener("pointermove", follow);
+        return () => el?.removeEventListener("pointermove", follow);
+      });
+    },
+    { scope: root },
+  );
+
+  useGSAP(
+    () => {
+      const hero = root.current;
+      if (!hero) return;
+      const mm = gsap.matchMedia();
+
+      // Dive into the wrist until the hand becomes the fracture film, then hand over to CaseScene.
+      mm.add(PINNED, () => {
+        const hand = hero.querySelector<HTMLElement>(".hero-dive");
+        const target = document.querySelector<HTMLElement>(".case-film");
+        if (!hand || !target) return;
+
+        // The case waits underneath, so it is already in place when the hero lets go.
+        gsap.set(document.querySelector(".case"), { marginTop: "-100vh" });
+        gsap.set(".hero-wrist", {
+          left: () => target.offsetLeft,
+          top: () => target.offsetTop,
+          width: () => target.offsetWidth,
+        });
+
+        // Where the wrist joint sits in each film, as a share of its size, and how wide the forearm is.
+        const inHand = { x: 0.341, y: 0.862, width: 0.32 };
+        const inWrist = { x: 0.449, y: 0.526, width: 0.654 };
+        const zoom = () => (inWrist.width * target.offsetWidth) / (inHand.width * hand.offsetWidth);
+
+        gsap
+          .timeline({
+            defaults: { ease: "none" },
+            scrollTrigger: {
+              trigger: hero,
+              start: "top top",
+              end: "+=130%",
+              pin: true,
+              scrub: true,
+              invalidateOnRefresh: true,
+            },
+          })
+          .to(".hero-copy", { yPercent: -30, opacity: 0, duration: 0.4, ease: "sine.in" }, 0)
+          .to(".hero-shade", { opacity: 0, duration: 0.4 }, 0)
+          .to(".hero-base", { opacity: 1, duration: 0.6 }, 0)
+          .to(
+            hand,
+            {
+              transformOrigin: "0 0",
+              scale: zoom,
+              x: () =>
+                target.offsetLeft +
+                inWrist.x * target.offsetWidth -
+                hand.offsetLeft -
+                zoom() * inHand.x * hand.offsetWidth,
+              y: () =>
+                target.offsetTop +
+                inWrist.y * target.offsetHeight -
+                hand.offsetTop -
+                zoom() * inHand.y * hand.offsetHeight,
+              duration: 0.85,
+              ease: "sine.inOut",
+            },
+            0,
+          )
+          .to(".hero-wrist", { opacity: 1, duration: 0.25 }, 0.65)
+          .to(hand, { opacity: 0, duration: 0.2 }, 0.75)
+          .set(hero, { opacity: 0, pointerEvents: "none" }, 1);
+      });
+
+      mm.add("(max-width: 959px) and (prefers-reduced-motion: no-preference)", () => {
+        gsap
+          .timeline({
+            defaults: { ease: "none" },
+            scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: true },
+          })
+          .to(".hero-dive", { scale: 1.35, transformOrigin: "35% 86%" }, 0)
+          .to(".hero-copy", { opacity: 0, duration: 0.3 }, 0.2);
+      });
+    },
+    { scope: root },
+  );
+
   return (
-    <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {outcomeMetrics.map((metric) => (
-        <div
-          className="rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-center shadow-[0_6px_16px_rgba(15,23,42,0.06)] transition-transform duration-200 hover:-translate-y-0.5 dark:border-slate-700 dark:bg-slate-900/90 dark:shadow-[0_6px_16px_rgba(2,8,23,0.4)]"
-          key={metric.label}
-        >
-          <p className="text-lg font-semibold text-slate-900 dark:text-slate-100">{metric.value}</p>
-          <p className="mt-1 text-xs font-medium uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-            {metric.label}
+    <section ref={root} className="hero" data-tone="dark">
+      <div className="hero-dive" aria-hidden="true">
+        <div className="hero-film">
+          <Image
+            className="hero-base"
+            src="/landing/film-hand.webp"
+            alt=""
+            fill
+            priority
+            sizes="(min-width: 960px) 100vw, 120vw"
+          />
+          <div className="hero-lit">
+            <Image src="/landing/film-hand.webp" alt="" fill priority sizes="(min-width: 960px) 100vw, 120vw" />
+          </div>
+        </div>
+      </div>
+      <div className="hero-shade" aria-hidden="true" />
+      <div className="hero-wrist" aria-hidden="true">
+        <Image src="/landing/film-wrist-fracture.webp" alt="" width={1400} height={1411} sizes="50vw" loading="eager" />
+      </div>
+      <div className="lp-wrap hero-copy">
+        <SplitText
+          tag="h1"
+          // Word joiners keep "X-ray" on one line.
+          text={"Your X\u2060-\u2060ray reports, already drafted"}
+          className="hero-title"
+          splitType="words"
+          textAlign="left"
+          trigger="load"
+          effect="blur"
+          delay={90}
+          duration={1.1}
+        />
+        <p className="hero-sub hero-rise">
+          OrthoAssist marks likely fractures on hand and leg films, grades the urgency and writes the report. You review
+          it and make the call.
+        </p>
+        <div className="hero-actions hero-rise">
+          <StartButton />
+          <a className="lp-button is-quiet" href="#case">
+            See a worked case
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Reports() {
+  const [reader, setReader] = useState<Reader>("clinician");
+  const report = reports[reader];
+
+  return (
+    <section className="reports lp-wrap" id="reports" data-tone="light" aria-label="Reports">
+      <div className="reports-copy">
+        <Heading text="One finding, written for whoever is reading" />
+        <p>
+          The clinician gets codes, scores and rationale. The patient gets the same case in words they can use on the
+          way home.
+        </p>
+        <div className="reports-switch" role="group" aria-label="Choose who the report is for">
+          {(Object.keys(reports) as Reader[]).map((key) => (
+            <button key={key} type="button" aria-pressed={reader === key} onClick={() => setReader(key)}>
+              {reader === key && (
+                <motion.span
+                  className="reports-thumb"
+                  layoutId="reports-thumb"
+                  transition={{ duration: 0.35, ease: EASE }}
+                />
+              )}
+              <span>{reports[key].tab}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="reports-stack">
+        <span className="sheet-under" aria-hidden="true" />
+        <span className="sheet-under" aria-hidden="true" />
+        <div className="reports-sheet">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={reader}
+              initial="hidden"
+              animate="shown"
+              exit="gone"
+              variants={{
+                shown: { transition: { staggerChildren: 0.05 } },
+                gone: { opacity: 0, transition: { duration: 0.15 } },
+              }}
+            >
+              {[
+                <h3 key="title">{report.title}</h3>,
+                ...report.rows.map(([label, value]) => (
+                  <div className="sheet-row" key={label}>
+                    <span>{label}</span>
+                    <p>{value}</p>
+                  </div>
+                )),
+              ].map((line) => (
+                <motion.div
+                  key={line.key}
+                  variants={{
+                    hidden: { opacity: 0, y: 12, filter: "blur(4px)" },
+                    shown: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.45, ease: EASE } },
+                  }}
+                >
+                  {line}
+                </motion.div>
+              ))}
+            </motion.div>
+          </AnimatePresence>
+          <p className="sheet-note">Example case</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Films() {
+  return (
+    <section className="films" id="films" data-tone="dark" aria-label="Films">
+      <div className="lp-wrap">
+        <div className="films-copy">
+          <Heading text="Built for bone" />
+          <p>
+            Separate detectors for hands and legs, not one model for everything. Bring one de-identified PNG or JPEG per
+            case. Move across a film to look closer.
           </p>
         </div>
-      ))}
-    </div>
+        <div className="films-row">
+          {films.map((film) => (
+            <div className="film" key={film.src}>
+              <FocusLens
+                src={film.src}
+                alt={film.alt}
+                aspectRatio={film.ratio}
+                width={900}
+                radius={12}
+                zoom={2.4}
+                diameter={190}
+                showBadge={false}
+              />
+              <p>{film.label}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 
-function LandingFooter() {
+function Ask() {
+  const item = {
+    hidden: { opacity: 0, y: 16 },
+    shown: { opacity: 1, y: 0, transition: { duration: 0.6, ease: EASE } },
+  };
   return (
-    <footer className={`${containerClassName} relative pt-14`}>
-      <div className="rounded-2xl border border-slate-200 bg-white/90 p-6 dark:border-slate-800 dark:bg-slate-900/90">
-        <div className="grid gap-8 md:grid-cols-3">
-          <div>
-            <p className="font-semibold text-lg text-slate-900 dark:text-slate-100">
-              OrthoAssist
-            </p>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              Doctor-reviewed orthopedic X-ray drafts for deidentified clinic workflows.
-            </p>
-          </div>
-
-          <div>
-            <p className="font-semibold text-sm uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-              Product
-            </p>
-            <ul className="mt-3 space-y-2 text-sm text-slate-700 dark:text-slate-300">
-              {productLinks.map((item) => (
-                <li key={item.label}>
-                  <a
-                    className="transition-colors hover:text-slate-900 dark:hover:text-slate-100"
-                    href={item.href}
-                  >
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <p className="font-semibold text-sm uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-              Platform
-            </p>
-            <ul className="mt-3 space-y-2 text-sm text-slate-700 dark:text-slate-300">
-              {platformLinks.map((item) => (
-                <li key={item.label}>
-                  <Link
-                    className="transition-colors hover:text-slate-900 dark:hover:text-slate-100"
-                    href={item.href}
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-
-        <div className="mt-8 border-slate-200 border-t pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-          <p>2026 OrthoAssist. For clinician review only. Not for emergency use or autonomous diagnosis.</p>
-        </div>
+    <section className="ask lp-wrap" data-tone="light" aria-label="Ask about a case">
+      <motion.div
+        className="ask-thread"
+        initial="hidden"
+        whileInView="shown"
+        viewport={{ once: true, amount: 0.45 }}
+        variants={{ shown: { transition: { staggerChildren: 0.5 } } }}
+      >
+        <motion.p className="ask-question" variants={item}>
+          Why amber and not red?
+        </motion.p>
+        <motion.ul
+          className="ask-trace"
+          variants={{ shown: { transition: { staggerChildren: 0.22 } } }}
+          aria-label="Sources used"
+        >
+          {["Hand detector", "Triage", "Orthopedic references"].map((source) => (
+            <motion.li key={source} variants={item}>
+              {source}
+            </motion.li>
+          ))}
+        </motion.ul>
+        <motion.div className="ask-answer" variants={item}>
+          <p>
+            The fracture is displaced but closed, and nothing in the vitals points to an emergency. That scores 0.67.
+            Red starts at 0.80.
+          </p>
+          <p>An open fracture, bleeding or low blood pressure would move it to red.</p>
+        </motion.div>
+      </motion.div>
+      <div className="ask-copy">
+        <Heading text="Question the draft" />
+        <Reveal>
+          <p>
+            Every case is a conversation. Ask why a score landed where it did, what else it could be, or what to tell
+            the patient.
+          </p>
+        </Reveal>
       </div>
-    </footer>
+    </section>
+  );
+}
+
+function Limits() {
+  return (
+    <section className="limits lp-wrap" id="limits" data-tone="light" aria-label="Limits">
+      <div className="limits-title">
+        <Heading text="Where it stops" />
+      </div>
+      <div className="limits-list">
+        {limits.map((limit) => (
+          <div className="limit" key={limit.title}>
+            <i aria-hidden="true" />
+            <h3>{limit.title}</h3>
+            <p>{limit.text}</p>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
 export function LandingPage() {
-  const prefersReducedMotion = useReducedMotion();
-  const yOffset = prefersReducedMotion ? 0 : 20;
+  const root = useRef<HTMLDivElement>(null);
+  const [tone, setTone] = useState<"dark" | "light">("dark");
+  const onTone = useCallback((next: "dark" | "light") => setTone(next), []);
+
+  // Runs after the pinned case scene has registered, so positions include its scroll length.
+  useGSAP(
+    () => {
+      gsap.utils.toArray<HTMLElement>("section[data-tone]").forEach((section) => {
+        ScrollTrigger.create({
+          trigger: section,
+          start: "top 65px",
+          end: "bottom 65px",
+          onToggle: (self) => self.isActive && setTone(section.dataset.tone as "dark" | "light"),
+        });
+      });
+      // Placing the ring is layout, not motion, so it runs for reduced motion too.
+      const words = gsap.utils.toArray<HTMLElement>(".statement [data-word]");
+      const last = words[words.length - 1];
+      const placeRing = () =>
+        last &&
+        gsap.set(".statement-ring", {
+          left: last.offsetLeft - last.offsetWidth * 0.14,
+          top: last.offsetTop - last.offsetHeight * 0.04,
+          width: last.offsetWidth * 1.24,
+          height: last.offsetHeight * 1.16,
+        });
+      placeRing();
+      ScrollTrigger.addEventListener("refresh", placeRing);
+
+      gsap.matchMedia().add("(prefers-reduced-motion: no-preference)", () => {
+        const lenis = new Lenis({ anchors: true });
+        const tick = (time: number) => lenis.raf(time * 1000);
+        lenis.on("scroll", ScrollTrigger.update);
+        gsap.ticker.add(tick);
+        gsap.ticker.lagSmoothing(0);
+
+        const scrub = (trigger: string | Element, start: string, end: string) => ({
+          defaults: { ease: "none" },
+          scrollTrigger: { trigger, start, end, scrub: true },
+        });
+
+        // The pencil comes back to circle the last word.
+        gsap
+          .timeline(scrub(".statement h2", "bottom 56%", "bottom 34%"))
+          .from(".statement-ring path", { strokeDashoffset: 1 }, 0)
+          .from(".statement-ring path", { autoAlpha: 0, duration: 0.01 }, 0);
+
+        // Paper settles onto the desk and the pages under it fan out.
+        gsap
+          .timeline(scrub(".reports-stack", "top bottom", "top 18%"))
+          .from(".reports-stack", { y: 140, rotate: 7, duration: 1, ease: "sine.out" }, 0)
+          .to(".sheet-under:first-child", { rotate: -5, x: -20, duration: 0.6, ease: "sine.out" }, 0.4)
+          .to(".sheet-under:nth-child(2)", { rotate: 3.5, x: 18, duration: 0.6, ease: "sine.out" }, 0.4);
+
+        // Dark rooms open from a panel to the full width.
+        gsap.utils
+          .toArray<HTMLElement>(".films, .closing")
+          .forEach((room) =>
+            gsap
+              .timeline(scrub(room, "top bottom", "top 10%"))
+              .fromTo(
+                room,
+                { clipPath: "inset(0% 7% 0% 7% round 40px)" },
+                { clipPath: "inset(0% 0% 0% 0% round 0px)" },
+              ),
+          );
+
+        // Films slide up the lightbox and switch on one after another.
+        const lights = gsap.timeline(scrub(".films-row", "top 95%", "top 22%"));
+        gsap.utils.toArray<HTMLElement>(".film").forEach((film, index) => {
+          lights
+            .from(film, { y: 90 + index * 90, duration: 1, ease: "sine.out" }, 0)
+            .from(film.children, { opacity: 0.08, duration: 0.45 }, 0.2 + index * 0.18);
+        });
+
+        gsap.utils.toArray<HTMLElement>(".limit").forEach((limit) => {
+          const [line, ...text] = Array.from(limit.children);
+          gsap
+            .timeline(scrub(limit, "top 88%", "top 52%"))
+            .from(line, { scaleX: 0 }, 0)
+            .from(text, { opacity: 0.12, x: 32, ease: "sine.out" }, 0);
+        });
+
+        // Pull back from the joint until the whole knee is in view.
+        gsap
+          .timeline(scrub(".closing", "top bottom", "bottom bottom"))
+          .from(".closing-film", { scale: 1.9, rotate: -6, transformOrigin: "50% 45%", ease: "sine.out" }, 0);
+
+        return () => {
+          gsap.ticker.remove(tick);
+          gsap.ticker.lagSmoothing(500, 33);
+          lenis.destroy();
+        };
+      });
+      document.fonts.ready.then(() => ScrollTrigger.refresh());
+      return () => ScrollTrigger.removeEventListener("refresh", placeRing);
+    },
+    { scope: root },
+  );
 
   return (
-    <main
-      className="relative overflow-hidden bg-[radial-gradient(circle_at_10%_10%,rgba(79,93,149,0.12),transparent_34%),radial-gradient(circle_at_90%_15%,rgba(107,139,115,0.16),transparent_34%),#f7f8f8] pb-24 dark:bg-[radial-gradient(circle_at_10%_10%,rgba(143,162,255,0.16),transparent_34%),radial-gradient(circle_at_90%_15%,rgba(152,182,162,0.18),transparent_34%),#050913]"
-    >
-      <AppResizableNavbar />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(15,23,42,0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.04)_1px,transparent_1px)] bg-[size:40px_40px] [mask-image:radial-gradient(circle_at_center,black_45%,transparent_85%)] dark:bg-[linear-gradient(to_right,rgba(148,163,184,0.08)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.08)_1px,transparent_1px)]"
-      />
-
-      {/* ── Hero Parallax ─────────────────────────────────────── */}
-      <HeroParallax
-        products={orthoProducts}
-        header={
-          <div className="relative z-20 mx-auto w-full max-w-7xl px-6 pt-10 pb-20 md:pt-16 md:pb-36">
-            <motion.div
-              animate={{ opacity: 1, y: 0 }}
-              initial={{ opacity: 0, y: yOffset }}
-              transition={{ duration: 0.5, ease: "easeOut" }}
-            >
-              <p className="w-fit rounded-full border border-[var(--color-primary)]/30 bg-[var(--color-primary)]/8 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-primary)] mb-6">
-                Clinician-reviewed pilot
-              </p>
-              <h1 className="landing-heading-font text-4xl leading-tight text-slate-900 sm:text-5xl md:text-7xl dark:text-slate-100">
-                Doctor-reviewed orthopedic X-ray reports, drafted faster.
-              </h1>
-              <p className="mt-6 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg md:text-xl dark:text-slate-300">
-                Upload a deidentified hand/wrist or leg/ankle X-ray, add clinical
-                context, and review an AI-assisted structured report.
-              </p>
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <SignUpButton forceRedirectUrl="/select-role" mode="redirect">
-                  <Button
-                    className="h-11 rounded-xl px-6 text-sm font-semibold !bg-[var(--color-primary)] !text-white hover:!bg-[#445188]"
-                    type="button"
-                  >
-                    Request pilot access
-                  </Button>
-                </SignUpButton>
-                <SignInButton forceRedirectUrl="/select-role" mode="redirect">
-                  <Button
-                    className="h-11 rounded-xl border-slate-300 bg-white/90 px-6 text-sm font-semibold text-slate-800 hover:bg-white dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100 dark:hover:bg-slate-800"
-                    type="button"
-                    variant="outline"
-                  >
-                    Log in
-                  </Button>
-                </SignInButton>
-                <Dialog>
-                  <DialogTrigger asChild>
-                    <Button
-                      className="h-11 rounded-xl border-slate-300 bg-white/90 px-5 text-sm font-semibold text-slate-800 hover:bg-white dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100 dark:hover:bg-slate-800"
-                      type="button"
-                      variant="outline"
-                    >
-                      View clinician demo
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="border-slate-200 bg-white/95 sm:max-w-md dark:border-slate-800 dark:bg-slate-950/95">
-                    <DialogHeader>
-                      <DialogTitle className="text-slate-900 dark:text-slate-100">
-                        Clinician Demo Coming Soon
-                      </DialogTitle>
-                      <DialogDescription className="text-slate-600 dark:text-slate-300">
-                        We&apos;ll get a guided OrthoAssist clinician demo to you soon.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                      <DialogClose asChild>
-                        <Button
-                          className="h-10 rounded-lg px-5 text-sm font-semibold"
-                          type="button"
-                        >
-                          Close
-                        </Button>
-                      </DialogClose>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-              </div>
-              <div className="mt-10 grid gap-3 sm:grid-cols-2 max-w-lg">
-                <div className="rounded-xl border border-slate-200 bg-white/80 backdrop-blur-sm px-4 py-3 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300">
-                  <p className="font-semibold text-slate-900 dark:text-slate-100">Workflow-first</p>
-                  <p className="mt-1">Designed around orthopedic clinical flow.</p>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-white/80 backdrop-blur-sm px-4 py-3 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300">
-                  <p className="font-semibold text-slate-900 dark:text-slate-100">Clear boundary</p>
-                  <p className="mt-1">No emergency use or autonomous diagnosis.</p>
-                </div>
-              </div>
-            </motion.div>
+    <MotionConfig reducedMotion="user">
+      <div ref={root} className="lp">
+        <a href="#main" className="lp-skip">
+          Skip to content
+        </a>
+        <Nav tone={tone} />
+        <main id="main">
+          <Hero />
+          <CaseScene onTone={onTone} />
+          <section className="statement lp-wrap" data-tone="light">
+            <ScrollReveal baseOpacity={0.14} baseRotation={0} enableBlur={false} wordAnimationEnd="bottom 55%">
+              OrthoAssist does the typing. It outlines the region, grades the urgency and fills in the report. The
+              medicine stays with you.
+            </ScrollReveal>
+            <svg className="statement-ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <path
+                className="pencil"
+                pathLength={1}
+                d="M72 8 C38 -2 4 16 4 50 C4 84 38 98 62 93 C90 88 99 64 95 44 C90 20 64 4 40 10"
+              />
+            </svg>
+          </section>
+          <Reports />
+          <Films />
+          <Ask />
+          <Limits />
+          <section className="closing" data-tone="dark" aria-label="Get started">
+            <div className="closing-film" aria-hidden="true">
+              <Image src="/landing/film-knee-side.webp" alt="" fill sizes="(min-width: 960px) 45vw, 100vw" />
+            </div>
+            <div className="lp-wrap closing-copy">
+              <Heading text="Start with one film" />
+              <p>Upload a de-identified X-ray and read the draft it writes.</p>
+              <Magnet padding={60} magnetStrength={5} wrapperClassName="closing-magnet">
+                <StartButton />
+              </Magnet>
+            </div>
+          </section>
+        </main>
+        <footer className="lp-footer">
+          <div className="lp-wrap">
+            <Brand />
+            <p>
+              Films from Wikimedia Commons: Mikael H&auml;ggstr&ouml;m (CC0) and Curtishand (public domain). Annotations
+              are illustrative.
+            </p>
+            <p>&copy; {new Date().getFullYear()} OrthoAssist</p>
           </div>
-        }
-      />
-
-      {/* ── Section Nav + Metrics ──────────────────────────────── */}
-      <div className={`${containerClassName} relative pb-20 pt-4`}>
-        <LandingSectionNav />
-        <OutcomeStrip />
+        </footer>
       </div>
-
-      <motion.section
-        className={`${containerClassName} relative scroll-mt-28 py-16`}
-        id="workflow"
-        initial={{ opacity: 0, y: yOffset }}
-        transition={{ duration: 0.45, ease: "easeOut" }}
-        viewport={{ once: true, amount: 0.2 }}
-        whileInView={{ opacity: 1, y: 0 }}
-      >
-        <SectionIntro
-          eyebrow="Clinical Workflow"
-          subtitle="A narrow pilot workflow for deidentified hand/wrist and leg/ankle X-rays."
-          title="From X-ray to Clinician-Reviewed Draft"
-        />
-        <div className="mt-10 grid gap-4 md:grid-cols-3">
-          {workflowSteps.map((step, index) => (
-            <motion.div
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.08)] transition-transform duration-200 hover:-translate-y-0.5 dark:border-slate-700 dark:bg-slate-900 dark:shadow-[0_8px_24px_rgba(2,8,23,0.45)]"
-              key={step.title}
-              initial={{ opacity: 0, y: yOffset }}
-              transition={{
-                duration: 0.35,
-                delay: prefersReducedMotion ? 0 : index * 0.08,
-                ease: "easeOut",
-              }}
-              viewport={{ once: true, amount: 0.35 }}
-              whileInView={{ opacity: 1, y: 0 }}
-            >
-              <div className="flex items-center justify-between">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-[var(--color-primary)] dark:bg-slate-800">
-                  <step.icon />
-                </span>
-                <span className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
-                  Step {index + 1}
-                </span>
-              </div>
-              <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">
-                {step.title}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                {step.description}
-              </p>
-              <p className="mt-4 text-xs font-medium text-[var(--color-secondary)]">{step.detail}</p>
-            </motion.div>
-          ))}
-        </div>
-      </motion.section>
-
-      <motion.section
-        className={`${containerClassName} relative scroll-mt-28 py-16`}
-        id="audience"
-        initial={{ opacity: 0, y: yOffset }}
-        transition={{ duration: 0.45, ease: "easeOut" }}
-        viewport={{ once: true, amount: 0.2 }}
-        whileInView={{ opacity: 1, y: 0 }}
-      >
-        <SectionIntro
-          eyebrow="Clinician Workflow"
-          subtitle="The doctor remains responsible for interpretation, edits, approval, and patient communication."
-          title="Built for the Treating Clinician"
-        />
-        <div className="mt-10 grid gap-4 lg:grid-cols-2">
-          {audienceCards.map((card, index) => (
-            <motion.div
-              className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_8px_24px_rgba(15,23,42,0.08)] transition-transform duration-200 hover:-translate-y-0.5 dark:border-slate-700 dark:bg-slate-900 dark:shadow-[0_8px_24px_rgba(2,8,23,0.45)]"
-              key={card.title}
-              initial={{ opacity: 0, y: yOffset }}
-              transition={{
-                duration: 0.35,
-                delay: prefersReducedMotion ? 0 : index * 0.1,
-                ease: "easeOut",
-              }}
-              viewport={{ once: true, amount: 0.35 }}
-              whileInView={{ opacity: 1, y: 0 }}
-            >
-              <div className="flex items-center gap-3 text-slate-900 dark:text-slate-100">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-[var(--color-primary)] dark:bg-slate-800">
-                  <card.icon />
-                </span>
-                <h3 className="text-xl font-semibold">{card.title}</h3>
-              </div>
-              <p className="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                {card.description}
-              </p>
-              <ul className="mt-5 space-y-2 text-sm text-slate-700 dark:text-slate-300">
-                {card.bullets.map((bullet) => (
-                  <li className="flex items-start gap-2" key={bullet}>
-                    <span className="mt-1.5 h-2 w-2 flex-none rounded-full bg-[var(--color-secondary)]" />
-                    <span>{bullet}</span>
-                  </li>
-                ))}
-              </ul>
-            </motion.div>
-          ))}
-        </div>
-      </motion.section>
-
-      <motion.section
-        className={`${containerClassName} relative scroll-mt-28 py-16`}
-        id="trust"
-        initial={{ opacity: 0, y: yOffset }}
-        transition={{ duration: 0.45, ease: "easeOut" }}
-        viewport={{ once: true, amount: 0.2 }}
-        whileInView={{ opacity: 1, y: 0 }}
-      >
-        <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-[0_12px_30px_rgba(15,23,42,0.08)] sm:p-10 dark:border-slate-700 dark:bg-slate-900 dark:shadow-[0_12px_30px_rgba(2,8,23,0.5)]">
-          <SectionIntro
-            eyebrow="Trust & Safety"
-            subtitle="Healthcare workflows require clear boundaries, operational transparency, and accountable guidance."
-            title="Built with Clinical Responsibility"
-          />
-          <div className="mx-auto mt-8 grid max-w-4xl gap-3">
-            {trustBullets.map((item, index) => (
-              <motion.div
-                className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                key={item}
-                initial={{ opacity: 0, y: yOffset }}
-                transition={{
-                  duration: 0.35,
-                  delay: prefersReducedMotion ? 0 : index * 0.08,
-                  ease: "easeOut",
-                }}
-                viewport={{ once: true, amount: 0.35 }}
-                whileInView={{ opacity: 1, y: 0 }}
-              >
-                {item}
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </motion.section>
-
-      <motion.section
-        className={`${containerClassName} relative scroll-mt-28 pt-16`}
-        id="start"
-        initial={{ opacity: 0, y: yOffset }}
-        transition={{ duration: 0.45, ease: "easeOut" }}
-        viewport={{ once: true, amount: 0.3 }}
-        whileInView={{ opacity: 1, y: 0 }}
-      >
-        <div className="rounded-3xl border border-slate-200 bg-[linear-gradient(135deg,#f1f4ff_0%,#f6faf8_45%,#fff7e6_100%)] px-6 py-10 text-center sm:px-10 sm:py-12 dark:border-slate-700 dark:bg-[linear-gradient(135deg,#171e37_0%,#132228_45%,#2e2516_100%)]">
-          <h2 className="landing-heading-font text-3xl text-slate-900 sm:text-4xl dark:text-slate-100">
-            Ready to evaluate a focused orthopedic reporting workflow?
-          </h2>
-          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
-            Use deidentified pilot cases to measure report quality, editing effort, and workflow time.
-          </p>
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-            <SignUpButton forceRedirectUrl="/select-role" mode="redirect">
-              <Button
-                className="h-11 rounded-xl px-6 text-sm font-semibold !bg-[var(--color-primary)] !text-white hover:!bg-[#445188]"
-                type="button"
-              >
-                Get Started
-              </Button>
-            </SignUpButton>
-            <SignInButton forceRedirectUrl="/select-role" mode="redirect">
-              <Button
-                className="h-11 rounded-xl border-slate-300 bg-white px-6 text-sm font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
-                type="button"
-                variant="outline"
-              >
-                Log in
-              </Button>
-            </SignInButton>
-          </div>
-        </div>
-      </motion.section>
-      <LandingFooter />
-    </main>
+    </MotionConfig>
   );
 }
